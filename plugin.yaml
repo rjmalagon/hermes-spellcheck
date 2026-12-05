@@ -1,6 +1,7 @@
 name: spellcheck
-version: "0.2.4"
+version: "0.3.0"
 description: "Corrección ortográfica con LanguageTool: /spellcheck abre un editor inline y manda el texto corregido como prompt."
 author: rjmalagon
 license: MIT
 homepage: https://github.com/rjmalagon/hermes-spellcheck
+requires_hermes: ">=0.23.6"

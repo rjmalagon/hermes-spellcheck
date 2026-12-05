@@ -19,6 +19,13 @@ En CLI/TUI/mensajería responde texto plano con el texto corregido y la lista nu
   o con la variable `SPELLCHECK_ENDPOINT`.
 - Hermes Desktop para el panel (mitad `desktop/`).
 
+## Compatibilidad
+
+- Hermes Agent / Desktop **0.23.6 o posterior** (`requires_hermes: ">=0.23.6"` en `plugin.yaml`).
+- Probado contra `v0.23.6` (commit `a6d60eda2aa6`).
+- El endpoint se resuelve en cada llamada: `--endpoint` > `plugins.entries.spellcheck.settings.endpoint` > `SPELLCHECK_ENDPOINT` > default. Se conserva al actualizar.
+- El panel tolera payloads de esquema mayor (`schemaVersion`) y avisa en vez de pintar mal.
+
 ## Instalación
 
 ### Requisitos

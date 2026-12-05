@@ -90,11 +90,14 @@ def _cleanup(directory: Path, days: int = 7) -> None:
 def _run_check(text: str, opts: dict, ctx) -> str:
     if len(text) > 60000:
         return '✗ texto demasiado largo (%d caracteres; maximo 60 000)' % len(text)
-    endpoint = opts['endpoint'] or lt.configured_endpoint()
+    endpoint, endpoint_source, config_error = lt.resolve_endpoint(opts['endpoint'])
     try:
         payload = lt.check(text, opts['lang'], endpoint, opts['picky'])
     except lt.LTError as exc:
-        return '✗ ' + str(exc)
+        detail = ' · origen: %s' % endpoint_source
+        if config_error:
+            detail += ' · config ilegible: %s' % config_error
+        return '✗ ' + str(exc) + detail
     matches, dropped = lt.normalize(text, payload)
     lang = _lang_of(payload, opts['lang'])
     if not matches:
@@ -111,7 +114,8 @@ def _run_check(text: str, opts: dict, ctx) -> str:
         summary += ' · %d omitidos' % dropped
     payload_out = {
         'id': draft_id, 'created': int(time.time()), 'text': text,
-        'lang': lang, 'endpoint': endpoint,
+        'lang': lang, 'endpoint': endpoint, 'endpointSource': endpoint_source,
+        'schemaVersion': 1, 'configWarning': config_error,
         'picky': bool(opts['picky']), 'matches': matches, 'summary': summary,
     }
     body = json.dumps(payload_out, ensure_ascii=False)

@@ -5,6 +5,7 @@ import { jsx, jsxs } from 'react/jsx-runtime'
 
 const ID = 'spellcheck'
 const POLL_MS = 1500
+const SCHEMA = 1
 const MUTED = 'text-(--ui-text-secondary)'
 const FAINT = 'text-[0.6875rem] text-(--ui-text-quaternary)'
 const CARD = 'rounded-md border border-(--ui-stroke-secondary)'
@@ -13,8 +14,25 @@ const OTHER = 'var(--ui-orange, #bf8700)'
 function kindOf(m) { return m.type === 'misspelling' || m.type === 'typographical' ? SPELL : OTHER }
 
 function sessionId() {
-  const atom = host.state && host.state.focusedSessionId
+  const atom = host && host.state && host.state.focusedSessionId
   return atom && typeof atom.get === 'function' ? atom.get() : null
+}
+
+function callSlash(command) {
+  const sid = sessionId()
+  if (!sid) return Promise.reject(new Error('sin sesión activa'))
+  if (!host || typeof host.request !== 'function') return Promise.reject(new Error('host.request no disponible'))
+  return host.request('slash.exec', { session_id: sid, command: command })
+}
+
+function slashText(r) {
+  if (r == null) return ''
+  if (typeof r === 'string') return r
+  if (typeof r.output === 'string') return r.output
+  if (typeof r.text === 'string') return r.text
+  if (typeof r.content === 'string') return r.content
+  if (Array.isArray(r.content)) return r.content.map(function (c) { return c && typeof c.text === 'string' ? c.text : '' }).join('')
+  return ''
 }
 
 function toU16Matches(text, matches) {
@@ -78,8 +96,8 @@ function b64(text) {
 function fetchDraft() {
   const sid = sessionId()
   if (!sid) return Promise.resolve({ ok: false, error: 'sin sesión activa' })
-  return host.request('slash.exec', { session_id: sid, command: 'spellcheck-draft' }).then(function (r) {
-    const raw = r && typeof r === 'object' && 'output' in r ? r.output : r
+  return callSlash('spellcheck-draft').then(function (r) {
+    const raw = slashText(r)
     if (!raw || typeof raw !== 'string') return { ok: false, error: 'respuesta vacía' }
     try {
       const d = JSON.parse(raw)
@@ -121,7 +139,9 @@ function Pane() {
         setDirty(false)
         setSel(-1)
         setPicky(d.picky !== false)
-        setStatus('')
+        setStatus(typeof d.schemaVersion === 'number' && d.schemaVersion > SCHEMA
+          ? 'borrador schema ' + d.schemaVersion + ' > ' + SCHEMA + ': actualiza el panel'
+          : '')
         setError('')
       })
     }
@@ -169,8 +189,8 @@ function Pane() {
     if (!text.trim()) { setStatus('Texto vacío.'); return }
     setStatus('revisando…')
     const cmd = 'spellcheck-b64 ' + (picky ? '--picky ' : '--no-picky ') + b64(text)
-    host.request('slash.exec', { session_id: sid, command: cmd }).then(function (r) {
-      const out = r && typeof r === 'object' && 'output' in r ? r.output : r
+    callSlash(cmd).then(function (r) {
+      const out = slashText(r)
       setStatus(typeof out === 'string' ? out.slice(0, 90) : 'revisado')
     }, function (e) {
       setStatus('error: ' + String(e && e.message ? e.message : e))
@@ -179,11 +199,13 @@ function Pane() {
 
   function send() {
     if (!text.trim()) { setStatus('Texto vacío.'); return }
-    if (!host.composer) { setStatus('Esta versión no expone host.composer: copia el texto.'); return }
+    const comp = host && host.composer
+    if (!comp) { setStatus('Esta versión no expone host.composer: copia el texto.'); return }
     let ok = false
-    try { ok = host.composer.submit(null, text) } catch (e) { ok = false }
+    try { if (typeof comp.submit === 'function') ok = comp.submit(null, text) } catch (e) { ok = false }
     if (ok) { setStatus('Enviado como prompt ✓'); return }
-    Promise.resolve(host.composer.setDraft(null, text)).then(function (applied) {
+    if (typeof comp.setDraft !== 'function') { setStatus('Esta versión no expone composer.setDraft: copia el texto.'); return }
+    Promise.resolve(comp.setDraft(null, text)).then(function (applied) {
       setStatus(applied ? 'En el composer; pulsa Enter.' : 'No hay composer activo: copia el texto.')
     }, function () { setStatus('No hay composer activo: copia el texto.') })
   }
@@ -374,7 +396,7 @@ export default {
   id: ID,
   name: 'Spellcheck',
   register(ctx) {
-    ctx.registerMany([
+    const CONTRIBUTIONS = [
       {
         id: 'pane',
         area: 'panes',
@@ -409,9 +431,14 @@ export default {
           id: 'spellcheck.open',
           label: 'Spellcheck: abrir panel',
           keywords: ['spellcheck', 'ortografia', 'corregir', 'languagetool'],
-          run: function () { host.navigate('/spellcheck') }
+          run: function () { if (host && typeof host.navigate === 'function') host.navigate('/spellcheck') }
         }
       }
-    ])
+    ]
+    if (ctx && typeof ctx.registerMany === 'function') {
+      ctx.registerMany(CONTRIBUTIONS)
+    } else if (ctx && typeof ctx.register === 'function') {
+      CONTRIBUTIONS.forEach(function (c) { ctx.register(c) })
+    }
   }
 }
