@@ -26,12 +26,18 @@ def u16_to_cp(text: str, units: int) -> int:
     return len(text)
 
 
-def configured_endpoint() -> str:
-    '''Endpoint efectivo, resuelto en CADA llamada.
+def resolve_endpoint(explicit: str | None = None) -> tuple[str, str, str]:
+    '''Devuelve (url, origen, error_de_config), resuelto en CADA llamada.
 
-    Orden: ajuste del plugin (`plugins.entries.spellcheck.settings.endpoint`),
-    variable `SPELLCHECK_ENDPOINT`, default del paquete.
+    Orden: --endpoint, ajuste del plugin
+    (`plugins.entries.spellcheck.settings.endpoint`), variable
+    `SPELLCHECK_ENDPOINT`, default del paquete. El tercer valor solo se llena
+    cuando la config no se pudo leer: se muestra al usuario en vez de caer en
+    silencio al default.
     '''
+    if explicit and explicit.strip():
+        return explicit.strip(), "--endpoint", ""
+    error = ""
     try:
         from hermes_cli.config import load_config
         cfg = load_config() or {}
@@ -39,13 +45,18 @@ def configured_endpoint() -> str:
         settings = entry.get("settings") if isinstance(entry, dict) else None
         value = (settings or {}).get("endpoint") if isinstance(settings, dict) else None
         if isinstance(value, str) and value.strip():
-            return value.strip()
-    except Exception:
-        pass
+            return value.strip(), "setting", ""
+    except Exception as exc:
+        error = "%s: %s" % (type(exc).__name__, exc)
     env = os.environ.get("SPELLCHECK_ENDPOINT")
     if env and env.strip():
-        return env.strip()
-    return DEFAULT_ENDPOINT
+        return env.strip(), "env", error
+    return DEFAULT_ENDPOINT, "default", error
+
+
+def configured_endpoint() -> str:
+    '''Compatibilidad: solo la URL del endpoint efectivo.'''
+    return resolve_endpoint()[0]
 
 
 def check(text: str, lang: str = "es", endpoint: str | None = None,
