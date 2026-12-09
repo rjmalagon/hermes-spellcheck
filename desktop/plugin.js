@@ -406,6 +406,7 @@ export default {
           width: '380px',
           minWidth: '300px',
           collapsible: true,
+          hideOnly: true,
           revealAliases: ['spellcheck', 'ortografia'],
           dock: { pane: 'workspace', pos: 'right' }
         },

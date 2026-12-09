@@ -78,6 +78,11 @@ Aviso: el id del paquete es `spellcheck`; el panel standalone de desarrollo es
 
 ### Cómo abrir el panel
 
+El panel es una pestaña **ocultable**: clic derecho en la tira de pestañas →
+**Mostrar/Ocultar Spellcheck**, o `⌘K` → la fila de Mostrar/Ocultar pestaña.
+No lleva ✕ a propósito: ese menú es su añadir/quitar. La ruta `#/spellcheck`
+y la fila de la sidebar siguen como accesos directos.
+
 Funciona igual en la vista **Simple** y en la **Avanzada**. El desktop guarda un layout
 persistido distinto por vista, y en la avanzada la columna derecha ya la ocupan
 `files`/`review`, así que un pane adoptado puede quedar como pestaña no activa. Para no
