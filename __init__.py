@@ -27,8 +27,25 @@ def _drafts() -> Path:
     return d
 
 
+def _setting(name: str, default):
+    '''Ajuste declarado en config_schema, leido en cada llamada.'''
+    try:
+        from hermes_cli.config import load_config
+        cfg = load_config() or {}
+        entry = ((cfg.get('plugins') or {}).get('entries') or {}).get('spellcheck') or {}
+        settings = entry.get('settings') if isinstance(entry, dict) else None
+        value = (settings or {}).get(name) if isinstance(settings, dict) else None
+        if value is None:
+            return default
+        if isinstance(default, bool) and isinstance(value, str):
+            return value.strip().lower() in ('1', 'true', 'yes', 'on', 'si', 'si')
+        return value
+    except Exception:
+        return default
+
+
 def _parse(raw: str):
-    opts = {'lang': 'es', 'picky': True, 'endpoint': None}
+    opts = {'lang': None, 'picky': None, 'endpoint': None}
     s = (raw or '').strip()
     while s.startswith('--'):
         head, _, tail = s.partition(' ')
@@ -90,16 +107,18 @@ def _cleanup(directory: Path, days: int = 7) -> None:
 def _run_check(text: str, opts: dict, ctx) -> str:
     if len(text) > 60000:
         return '✗ texto demasiado largo (%d caracteres; maximo 60 000)' % len(text)
+    lang_opt = opts['lang'] or _setting('lang', 'es')
+    picky = _setting('picky', True) if opts['picky'] is None else opts['picky']
     endpoint, endpoint_source, config_error = lt.resolve_endpoint(opts['endpoint'])
     try:
-        payload = lt.check(text, opts['lang'], endpoint, opts['picky'])
+        payload = lt.check(text, lang_opt, endpoint, picky)
     except lt.LTError as exc:
         detail = ' · origen: %s' % endpoint_source
         if config_error:
             detail += ' · config ilegible: %s' % config_error
         return '✗ ' + str(exc) + detail
     matches, dropped = lt.normalize(text, payload)
-    lang = _lang_of(payload, opts['lang'])
+    lang = _lang_of(payload, lang_opt)
     if not matches:
         return '✓ Sin errores detectados (%s) · %d caracteres' % (lang, len(text))
     try:
@@ -116,7 +135,7 @@ def _run_check(text: str, opts: dict, ctx) -> str:
         'id': draft_id, 'created': int(time.time()), 'text': text,
         'lang': lang, 'endpoint': endpoint, 'endpointSource': endpoint_source,
         'schemaVersion': 1, 'configWarning': config_error,
-        'picky': bool(opts['picky']), 'matches': matches, 'summary': summary,
+        'picky': bool(picky), 'matches': matches, 'summary': summary,
     }
     body = json.dumps(payload_out, ensure_ascii=False)
     (drafts / ('draft-%s.json' % draft_id)).write_text(body, encoding='utf-8')

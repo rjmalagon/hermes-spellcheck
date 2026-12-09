@@ -1,7 +1,21 @@
 name: spellcheck
-version: "0.3.1"
+version: "0.4.0"
 description: "Corrección ortográfica con LanguageTool: /spellcheck abre un editor inline y manda el texto corregido como prompt."
 author: rjmalagon
 license: MIT
 homepage: https://github.com/rjmalagon/hermes-spellcheck
 requires_hermes: ">=0.23.6"
+config_schema:
+  endpoint:
+    type: str
+    default: "http://localhost:8010/v2/check"
+    description: "URL del servidor LanguageTool (ruta /v2/check)."
+  lang:
+    type: str
+    default: "es"
+    description: "Idioma para LanguageTool: es, es-AR, en-US..."
+  picky:
+    type: bool
+    default: true
+    description: "Marcar tambien estilo y ortografia laxa (recomendado en espanol)."
+
